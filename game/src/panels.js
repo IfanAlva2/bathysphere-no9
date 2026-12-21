@@ -27,7 +27,13 @@ function sheet(ctx, title) {
     ctx.beginPath(); ctx.moveTo(x + 8, gy); ctx.lineTo(x + w - 8, gy); ctx.stroke();
   }
   ctx.fillStyle = CHALK;
-  ctx.font = 'bold 23px Georgia, serif';
+  // Title must clear the close cross: shrink to fit the space left of it.
+  let titleSize = 23;
+  ctx.font = `bold ${titleSize}px Georgia, serif`;
+  while (ctx.measureText(title).width > w - 104 && titleSize > 15) {
+    titleSize -= 1;
+    ctx.font = `bold ${titleSize}px Georgia, serif`;
+  }
   ctx.textAlign = 'left';
   ctx.fillText(title, x + 28, y + 44);
   ctx.textAlign = 'center';

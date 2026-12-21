@@ -426,10 +426,40 @@ export function drawHatch(ctx, state, t) {
       ctx.arc(x - 44 + i * 44, y - 38 + Math.sin(t * 2 + i) * 4, 20, Math.PI * 1.08, Math.PI * 1.92);
       ctx.stroke();
     }
-    // The door itself, swung wide against the wall.
-    ctx.fillStyle = '#5d7076';
+    // The door itself, swung wide on its hinges: hinge straps bolt it to the
+    // frame, and its wheel and rivets say hatch door, not a loose oval.
+    ctx.fillStyle = '#31474e';
+    for (const hy of [y - 52, y + 52]) {
+      ctx.beginPath();
+      ctx.moveTo(x + 74, hy - 11); ctx.lineTo(x + 104, hy - 16);
+      ctx.lineTo(x + 104, hy + 16); ctx.lineTo(x + 74, hy + 11);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = BONE;
+      ctx.beginPath(); ctx.arc(x + 82, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#31474e';
+    }
+    const doorGrad = ctx.createLinearGradient(x + 78, y, x + 140, y);
+    doorGrad.addColorStop(0, '#42565c');
+    doorGrad.addColorStop(0.45, '#7d9299');
+    doorGrad.addColorStop(1, '#5d7076');
+    ctx.fillStyle = doorGrad;
     ctx.beginPath(); ctx.ellipse(x + 108, y + 6, 30, 88, 0.16, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#31474e'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x + 108, y + 6, 20, 74, 0.16, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(49,71,78,0.75)'; ctx.lineWidth = 3; ctx.stroke();
+    // Wheel seen edge-on on the swung door, plus its hub.
+    ctx.strokeStyle = RUST; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.ellipse(x + 106, y + 6, 9, 34, 0.16, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 106, y - 28); ctx.lineTo(x + 106, y + 40); ctx.stroke();
+    ctx.fillStyle = '#31474e';
+    ctx.beginPath(); ctx.arc(x + 106, y + 6, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = BONE;
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI * 2) / 8;
+      ctx.beginPath();
+      ctx.arc(x + 108 + Math.cos(a) * 24, y + 6 + Math.sin(a) * 80, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     const door = ctx.createRadialGradient(x - 28, y - 30, 12, x, y, 96);
     door.addColorStop(0, '#7d9299');

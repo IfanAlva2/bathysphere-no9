@@ -84,9 +84,22 @@ export function drawDiver(ctx, state, pointAt, t) {
   };
   limb(ctx, shoulder.x, shoulder.y, elbow.x, elbow.y, 31, CANVAS_DARK);
   limb(ctx, elbow.x, elbow.y, hand.x, hand.y, 27, CANVAS);
-  ctx.fillStyle = RUST;
-  ctx.beginPath(); ctx.arc(hand.x, hand.y, 18, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = BONE; ctx.lineWidth = 3; ctx.stroke();
+  // Gloved hand, not a loose ball: steel cuff at the wrist, canvas mitten
+  // with a thumb, so the arm visibly ends in a hand.
+  const wristA = Math.atan2(hand.y - elbow.y, hand.x - elbow.x);
+  const cuffX = hand.x - Math.cos(wristA) * 16;
+  const cuffY = hand.y - Math.sin(wristA) * 16;
+  ctx.strokeStyle = STEEL_DARK; ctx.lineWidth = 30; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cuffX, cuffY);
+  ctx.lineTo(hand.x - Math.cos(wristA) * 4, hand.y - Math.sin(wristA) * 4); ctx.stroke();
+  ctx.fillStyle = CANVAS_DARK;
+  ctx.beginPath(); ctx.ellipse(hand.x, hand.y, 17, 15, wristA, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4c4230'; ctx.lineWidth = 2.5; ctx.stroke();
+  const thumbX = hand.x + Math.cos(wristA + 1.9) * 14;
+  const thumbY = hand.y + Math.sin(wristA + 1.9) * 14;
+  ctx.fillStyle = CANVAS_DARK;
+  ctx.beginPath(); ctx.ellipse(thumbX, thumbY, 8, 6.5, wristA + 0.7, 0, Math.PI * 2); ctx.fill();
+  ctx.stroke();
 
   // Lamp arm, opposite the pointing arm, throwing a warm pool of light.
   const lampX = x - 94 * side;
