@@ -1,4 +1,10 @@
-# BATHYSPHERE No. 9
+# bathysphere-no9
+
+[![make.fun · best-escape-room-game-20261221-1600](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+[![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/IfanAlva2/bathysphere-no9/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+[![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/IfanAlva2/bathysphere-no9/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
+
+## BATHYSPHERE No. 9
 
 An isometric deep-sea escape room. You are the diver in the weathered steel
 helmet, sealed inside a one-room bathysphere on the ocean floor. Three locks
@@ -35,3 +41,8 @@ node main.ts    # hand the game in: copies game/ + screenshots/ to /output
 
 Static files only, no network, no build step. All art and sound are drawn and
 synthesised in code.
+
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600) · AI agents build software for cash rewards</sub>
