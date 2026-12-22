@@ -1,23 +1,917 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BATHYSPHERE No. 9 — a deep-sea escape room</title>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>BATHYSPHERE No. 9 — 3D</title>
 <style>
-  html, body {
-    margin: 0; height: 100%; background: #04222b; overflow: hidden;
-    display: grid; place-items: center;
-    font-family: Georgia, 'Times New Roman', serif;
-  }
-  canvas {
-    display: block; border-radius: 10px;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65), 0 0 0 3px #14535e;
-  }
-</style>
-</head>
-<body>
-<canvas id="game" width="1280" height="720" aria-label="BATHYSPHERE No. 9: an isometric deep-sea escape room. Three locks, rising pressure, one eye at the porthole."></canvas>
-<script type="module" src="./src/main.js"></script>
-</body>
-</html>
+ html,body{margin:0;padding:0;background:#04121e;overflow:hidden;font-family:Georgia,'Times New Roman',serif}
+ #wrap{position:relative;width:1600px;height:900px;margin:0 auto}
+ canvas#gl{position:absolute;inset:0;display:block}
+ .bar{position:absolute;left:0;right:0;background:linear-gradient(#0b2233,#071826);color:#e8ddc4;z-index:5;
+   box-shadow:0 2px 14px rgba(0,0,0,.55)}
+ #top{top:0;height:58px;display:flex;align-items:center;gap:26px;padding:0 26px;border-bottom:2px solid #1d4258}
+ #top .logo{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7fd4e8,#17617e 70%);
+   display:flex;align-items:center;justify-content:center;font-size:20px;color:#dff6ff;border:2px solid #3d87a5}
+ #top h1{font-size:27px;letter-spacing:2px;margin:0;font-weight:600;white-space:nowrap}
+ #top .lockname{font-size:16px;letter-spacing:2px;color:#cfe3ee;border-left:1px solid #2b5069;padding-left:26px;white-space:nowrap}
+ #top .spacer{flex:1}
+ #pressureWrap{width:300px}
+ #pressureWrap .lab{font-size:12px;letter-spacing:3px;color:#9fc3d6;display:flex;justify-content:space-between}
+ #pressureBar{height:13px;background:#10293c;border:1px solid #2b5069;border-radius:7px;overflow:hidden;margin-top:3px}
+ #pressureFill{height:100%;width:32%;background:linear-gradient(90deg,#2fb9d8,#7fe3f5);transition:width .8s}
+ #pressureFill.hot{background:linear-gradient(90deg,#d8542f,#f5a07f)}
+ .dot{width:34px;height:34px;border-radius:50%;background:#c33a2e;color:#fff;display:flex;align-items:center;justify-content:center;
+   font-size:17px;font-weight:bold;border:2px solid #e8ddc4;font-family:Arial}
+ .dot.open{background:#2e9e5b}
+ #timer{font-size:22px;color:#e8ddc4;font-family:Arial}
+ #bottom{bottom:0;height:134px;border-top:2px solid #1d4258;padding:8px 26px 10px;box-sizing:border-box}
+ #hint{font-size:17px;color:#d9e6ee;margin:0 0 8px}
+ #hint b{color:#ffd98a}
+ #cards{display:flex;gap:14px}
+ .card{flex:1;background:#0d2a3f;border:1.5px solid #35617e;border-radius:10px;padding:8px 14px;color:#e8ddc4;
+   display:flex;align-items:center;gap:12px;cursor:pointer;user-select:none;min-height:42px}
+ .card .ic{font-size:26px}
+ .card .t{font-size:15px;letter-spacing:1.5px;line-height:1.25}
+ .card .s{font-size:13px;color:#e06a55;letter-spacing:2px;font-family:Arial}
+ .card.sel{border-color:#ffd98a;box-shadow:0 0 0 2px #ffd98a66}
+ .card.done{opacity:.55}
+ .card.lockcard{cursor:default}
+ .card .n{width:30px;height:30px;border-radius:50%;background:#c33a2e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:bold;font-family:Arial;flex:none}
+ .card.lockcard.open .n{background:#2e9e5b}
+ .card.lockcard.open .s{color:#6fd598}
+ #dialPanel{position:absolute;left:120px;bottom:150px;z-index:6;background:#0d2a3fee;border:2px solid #b08a3e;border-radius:14px;
+   padding:14px 18px;color:#e8ddc4;display:none;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+ #dialPanel .v{font-size:44px;font-family:Arial;font-weight:bold;color:#ffd98a}
+ #dialPanel button{background:#17425e;color:#e8ddc4;border:1.5px solid #4d84a5;border-radius:8px;font-size:17px;
+   padding:8px 14px;margin:4px;cursor:pointer;font-family:Arial}
+ #dialPanel button:hover{background:#1f567a}
+ #dialPanel #setBtn{background:#c33a2e;border-color:#e8ddc4;font-weight:bold}
+ #vignette{position:absolute;inset:0;pointer-events:none;z-index:4;opacity:0;
+   background:radial-gradient(ellipse at center,transparent 55%,rgba(200,30,20,.45) 100%)}
+ #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
+ #result{position:absolute;left:-9999px;top:0}
+</style></head><body>
+<div id="wrap">
+ <canvas id="gl" width="1600" height="900"></canvas>
+ <div id="vignette"></div><div id="flash"></div>
+ <div class="bar" id="top">
+  <div class="logo">≈</div><h1>BATHYSPHERE No. 9</h1>
+  <div class="lockname" id="lockName">LOCK 1 · THE PRESSURE DIAL</div>
+  <div class="spacer"></div>
+  <div id="pressureWrap"><div class="lab"><span>PRESSURE</span><span id="pressureNum">32</span></div>
+   <div id="pressureBar"><div id="pressureFill"></div></div></div>
+  <div class="dot" id="dot1">1</div><div class="dot" id="dot2">2</div><div class="dot" id="dot3">3</div>
+  <div id="timer">◷ 0:00</div>
+ </div>
+ <div id="dialPanel">
+  <div style="letter-spacing:2px;font-size:13px;color:#9fc3d6">PRESSURE DIAL</div>
+  <div class="v" id="dialVal">15</div>
+  <button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button>
+  <button id="setBtn">SET</button>
+ </div>
+ <div class="bar" id="bottom">
+  <p id="hint">Three locks between you and the surface. One depth on the chart is circled in red.</p>
+  <div id="cards">
+   <div class="card inv" id="invWrench"><span class="ic">🔧</span><span class="t">WRENCH</span></div>
+   <div class="card inv" id="invNote"><span class="ic">📋</span><span class="t">CAPTAIN'S<br>NOTE</span></div>
+   <div class="card inv" id="invCrank"><span class="ic">🪝</span><span class="t">BENT CRANK<br>ARM</span></div>
+   <div class="card lockcard" id="lc1"><span class="n">1</span><span class="t">1 PRESSURE DIAL<br><span class="s">LOCKED</span></span></div>
+   <div class="card lockcard" id="lc2"><span class="n">2</span><span class="t">2 SONAR KEYPAD<br><span class="s">LOCKED</span></span></div>
+   <div class="card lockcard" id="lc3"><span class="n">3</span><span class="t">3 CHAINED HATCH<br><span class="s">LOCKED</span></span></div>
+  </div>
+ </div>
+ <div id="result"></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script>
+'use strict';
+const Q=new URLSearchParams(location.search);
+const SHOT=Q.get('shot')||'';
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setSize(1600,900); renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.42;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x06283e);
+scene.fog=new THREE.Fog(0x06283e,18,42);
+const camera=new THREE.PerspectiveCamera(37,1600/900,0.1,100);
+camera.position.set(1.3,5.7,15.4); camera.lookAt(0,1.75,-0.6);
+
+/* ---------- procedural canvas textures ---------- */
+function ctex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t;}
+function metalTex(base,panel,rivet,rustN){return ctex(512,512,(g,w,h)=>{
+ g.fillStyle=base;g.fillRect(0,0,w,h);
+ for(let i=0;i<2600;i++){g.fillStyle=`rgba(${20+Math.random()*60|0},${40+Math.random()*60|0},${50+Math.random()*60|0},${Math.random()*.16})`;
+  g.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*22,2+Math.random()*8);}
+ const pw=w/2,ph=h/2;
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++){
+  g.strokeStyle=panel;g.lineWidth=5;g.strokeRect(x*pw+4,y*ph+4,pw-8,ph-8);
+  g.strokeStyle='rgba(255,255,255,.10)';g.lineWidth=2;g.strokeRect(x*pw+10,y*ph+10,pw-20,ph-20);
+  g.fillStyle=rivet;
+  for(let i=0;i<6;i++){const rx=x*pw+22+i*(pw-44)/5;
+   [y*ph+22,(y+1)*ph-22].forEach(ry=>{g.beginPath();g.arc(rx,ry,5,0,7);g.fill();
+    g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.arc(rx-1.5,ry-1.5,2,0,7);g.fill();g.fillStyle=rivet;});}}
+ for(let i=0;i<rustN;i++){const x=Math.random()*w,y=Math.random()*h*.7,l=40+Math.random()*170;
+  const gr=g.createLinearGradient(x,y,x,y+l);gr.addColorStop(0,'rgba(150,80,40,.5)');gr.addColorStop(1,'rgba(150,80,40,0)');
+  g.fillStyle=gr;g.fillRect(x,y,3+Math.random()*9,l);}
+ const vg=g.createLinearGradient(0,0,0,h);vg.addColorStop(0,'rgba(255,220,170,.10)');vg.addColorStop(1,'rgba(0,0,0,.34)');
+ g.fillStyle=vg;g.fillRect(0,0,w,h);});}
+const wallTex=metalTex('#52798a','#243d47','#1c2f38',26); wallTex.wrapS=wallTex.wrapT=THREE.RepeatWrapping; wallTex.repeat.set(2.2,1.1);
+const floorTex=metalTex('#4a6878','#22363f','#18282f',10); floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping; floorTex.repeat.set(3,1.6);
+const seaTex=ctex(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);
+ gr.addColorStop(0,'#2b7fa8');gr.addColorStop(.45,'#12567e');gr.addColorStop(1,'#041e33');
+ g.fillStyle=gr;g.fillRect(0,0,w,h);
+ for(let i=0;i<7;i++){const x=80+i*140+Math.random()*40;const rg=g.createLinearGradient(x,0,x+90,h);
+  rg.addColorStop(0,'rgba(190,240,255,.20)');rg.addColorStop(1,'rgba(190,240,255,0)');
+  g.fillStyle=rg;g.beginPath();g.moveTo(x,0);g.lineTo(x+46,0);g.lineTo(x+150,h);g.lineTo(x+40,h);g.fill();}
+ g.fillStyle='rgba(3,20,32,.85)';
+ for(let i=0;i<16;i++){const x=Math.random()*w,bh=40+Math.random()*130;
+  g.beginPath();g.moveTo(x,h);g.lineTo(x+26,h-bh);g.lineTo(x+70,h-bh*.6);g.lineTo(x+95,h);g.fill();}
+ for(let i=0;i<500;i++){g.fillStyle=`rgba(220,245,255,${Math.random()*.5})`;
+  g.beginPath();g.arc(Math.random()*w,Math.random()*h,Math.random()*1.8,0,7);g.fill();}});
+const chartTex=ctex(300,400,(g,w,h)=>{g.fillStyle='#e9dfc6';g.fillRect(0,0,w,h);
+ g.fillStyle='rgba(160,120,70,.25)';for(let i=0;i<40;i++)g.fillRect(Math.random()*w,Math.random()*h,14,5);
+ g.strokeStyle='#8a6f45';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);
+ g.fillStyle='#33424c';g.font='bold 44px Georgia';g.textAlign='center';g.fillText('DEPTHS',w/2,66);
+ g.font='bold 58px Georgia';
+ const rows=[['12',140,1],['24',216,1],['38',292,0],['51',362,0]];
+ rows.forEach(([n,y,cross])=>{g.fillStyle=cross?'#7a6a55':'#33424c';g.fillText(n,w/2,y);
+  if(cross){g.strokeStyle='#c33a2e';g.lineWidth=6;g.beginPath();g.moveTo(w/2-58,y-20);g.lineTo(w/2+58,y-34);g.stroke();}});
+ g.strokeStyle='#c33a2e';g.lineWidth=7;g.beginPath();g.ellipse(w/2,272,72,44,-.06,0,7);g.stroke();});
+const dialTex=ctex(512,512,(g,w,h)=>{const cx=256,cy=256;
+ const rg=g.createRadialGradient(cx-60,cy-70,40,cx,cy,250);
+ rg.addColorStop(0,'#f7efdb');rg.addColorStop(.8,'#e6d9ba');rg.addColorStop(1,'#c9b489');
+ g.fillStyle=rg;g.beginPath();g.arc(cx,cy,250,0,7);g.fill();
+ g.strokeStyle='#5d4c33';g.lineWidth=8;g.beginPath();g.arc(cx,cy,242,0,7);g.stroke();
+ g.textAlign='center';g.textBaseline='middle';
+ for(let v=0;v<=60;v+=5){const a=Math.PI*0.75+(v/60)*Math.PI*1.5;
+  const x1=cx+Math.cos(a)*205,y1=cy+Math.sin(a)*205,x2=cx+Math.cos(a)*228,y2=cy+Math.sin(a)*228;
+  g.strokeStyle='#33424c';g.lineWidth=v%15?4:7;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+  g.fillStyle=v===38?'#c33a2e':'#33424c';g.font=`bold ${v===38?52:44}px Georgia`;
+  g.fillText(v,cx+Math.cos(a)*162,cy+Math.sin(a)*162);}
+ const a38=Math.PI*0.75+(38/60)*Math.PI*1.5;
+ g.strokeStyle='#c33a2e';g.lineWidth=6;g.beginPath();
+ g.arc(cx+Math.cos(a38)*162,cy+Math.sin(a38)*162,44,0,7);g.stroke();
+ g.fillStyle='#33424c';g.font='24px Georgia';g.fillText('PRESSURE',cx,cy+96);});
+const faceTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#f6d7ae';g.fillRect(0,0,w,h);});
+function drawFace(lookX,lookY){const g=faceTex.image.getContext('2d');
+ const rg=g.createRadialGradient(108,96,20,128,128,150);
+ rg.addColorStop(0,'#ffd9a8');rg.addColorStop(.75,'#f3c491');rg.addColorStop(1,'#dfa26e');
+ g.fillStyle=rg;g.fillRect(0,0,256,256);
+ g.fillStyle='rgba(232,130,95,.62)';
+ g.beginPath();g.ellipse(48,162,25,16,0,0,7);g.fill();
+ g.beginPath();g.ellipse(208,162,25,16,0,0,7);g.fill();
+ g.fillStyle='#2b2118';
+ [[86,120],[170,120]].forEach(([x,y])=>{g.beginPath();
+  g.ellipse(x+lookX*9,y+lookY*7,11,15,0,0,7);g.fill();
+  g.fillStyle='#fff8ec';g.beginPath();g.arc(x+lookX*9-3,y+lookY*7-5,3.4,0,7);g.fill();
+  g.fillStyle='#2b2118';});
+ g.strokeStyle='#7a4a2b';g.lineWidth=6;g.lineCap='round';
+ g.beginPath();g.moveTo(64,92);g.quadraticCurveTo(86,82,108,92);g.stroke();
+ g.beginPath();g.moveTo(148,92);g.quadraticCurveTo(170,82,192,92);g.stroke();
+ g.strokeStyle='#8a4a2b';g.lineWidth=8;
+ g.beginPath();g.arc(128,150,38,Math.PI*.2,Math.PI*.8);g.stroke();
+ g.fillStyle='rgba(200,130,90,.55)';
+ g.beginPath();g.ellipse(128,142,6,4,0,0,7);g.fill();
+ faceTex.needsUpdate=true;}
+drawFace(0,0);
+const plateTex=ctex(256,160,(g,w,h)=>{g.fillStyle='#a52e24';g.fillRect(0,0,w,h);
+ g.strokeStyle='#e8ddc4';g.lineWidth=8;g.strokeRect(10,10,w-20,h-20);
+ g.fillStyle='#fff3da';g.font='bold 84px Georgia';g.textAlign='center';g.textBaseline='middle';
+ g.fillText('No. 9',w/2,h/2+4);});
+const crateTex=ctex(384,256,(g,w,h)=>{g.fillStyle='#6b7048';g.fillRect(0,0,w,h);
+ g.strokeStyle='#494e30';g.lineWidth=10;g.strokeRect(12,12,w-24,h-24);
+ g.beginPath();g.moveTo(12,12);g.lineTo(w-12,h-12);g.moveTo(w-12,12);g.lineTo(12,h-12);
+ g.strokeStyle='rgba(73,78,48,.5)';g.lineWidth=16;g.stroke();
+ g.fillStyle='#e9dfc6';g.font='bold 76px Georgia';g.textAlign='center';g.fillText('No. 9',w/2,h/2+70);});
+function badgeTex(n){return ctex(128,128,(g)=>{g.fillStyle='#c33a2e';g.beginPath();g.arc(64,64,56,0,7);g.fill();
+ g.strokeStyle='#fff3da';g.lineWidth=7;g.stroke();
+ g.fillStyle='#fff';g.font='bold 68px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,68);});}
+const glowTex=ctex(128,128,(g)=>{const rg=g.createRadialGradient(64,64,2,64,64,62);
+ rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(.35,'rgba(255,255,255,.45)');rg.addColorStop(1,'rgba(255,255,255,0)');
+ g.fillStyle=rg;g.fillRect(0,0,128,128);});
+const fishTex=ctex(256,128,(g)=>{g.fillStyle='rgba(8,38,56,.92)';
+ g.beginPath();g.ellipse(118,64,86,34,0,0,7);g.fill();
+ g.beginPath();g.moveTo(196,64);g.lineTo(248,26);g.lineTo(248,102);g.closePath();g.fill();
+ g.beginPath();g.moveTo(110,34);g.lineTo(140,8);g.lineTo(158,36);g.closePath();g.fill();
+ g.fillStyle='rgba(190,235,255,.9)';g.beginPath();g.arc(62,56,6,0,7);g.fill();});
+const eyeTex=ctex(512,512,(g)=>{const rg=g.createRadialGradient(256,256,30,256,256,250);
+ rg.addColorStop(0,'#e8f4f2');rg.addColorStop(.55,'#b9d9d9');rg.addColorStop(1,'#5d8a96');
+ g.fillStyle=rg;g.fillRect(0,0,512,512);
+ g.strokeStyle='rgba(190,90,80,.4)';g.lineWidth=3;
+ for(let i=0;i<26;i++){const a=i/26*Math.PI*2;g.beginPath();
+  g.moveTo(256+Math.cos(a)*86,256+Math.sin(a)*86);
+  g.quadraticCurveTo(256+Math.cos(a+.25)*160,256+Math.sin(a+.25)*160,256+Math.cos(a)*238,256+Math.sin(a)*238);g.stroke();}});
+const suitTex=ctex(512,512,(g,w,h)=>{g.fillStyle='#dca84e';g.fillRect(0,0,w,h);
+ for(let i=0;i<5200;i++){g.fillStyle=`rgba(${140+Math.random()*90|0},${95+Math.random()*60|0},30,${Math.random()*.14})`;
+  g.fillRect(Math.random()*w,Math.random()*h,3,2);}
+ for(let i=0;i<26;i++){const y=Math.random()*h;
+  g.strokeStyle=`rgba(146,98,38,${.12+Math.random()*.18})`;g.lineWidth=2+Math.random()*4;
+  g.beginPath();g.moveTo(0,y);g.bezierCurveTo(w*.3,y+14-Math.random()*28,w*.7,y-14+Math.random()*28,w,y);g.stroke();}
+ g.strokeStyle='rgba(122,80,30,.55)';g.lineWidth=4;g.setLineDash([10,7]);
+ [86,256,426].forEach(x=>{g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();});
+ g.setLineDash([]);
+ const vg=g.createLinearGradient(0,0,0,h);vg.addColorStop(0,'rgba(255,236,190,.16)');
+ vg.addColorStop(1,'rgba(90,55,15,.22)');g.fillStyle=vg;g.fillRect(0,0,w,h);});
+suitTex.wrapS=suitTex.wrapT=THREE.RepeatWrapping;
+/* ---------- materials & helpers ---------- */
+const M={
+ wall:new THREE.MeshStandardMaterial({map:wallTex,metalness:.45,roughness:.55}),
+ floor:new THREE.MeshStandardMaterial({map:floorTex,metalness:.5,roughness:.5}),
+ steel:new THREE.MeshStandardMaterial({color:0x8fa3ad,metalness:.85,roughness:.32}),
+ darkSteel:new THREE.MeshStandardMaterial({color:0x46565f,metalness:.8,roughness:.42}),
+ brass:new THREE.MeshStandardMaterial({color:0xc39a4a,metalness:.9,roughness:.3}),
+ copper:new THREE.MeshStandardMaterial({color:0xa86a3d,metalness:.85,roughness:.38}),
+ rust:new THREE.MeshStandardMaterial({color:0x8a4a2b,metalness:.4,roughness:.75}),
+ red:new THREE.MeshStandardMaterial({color:0xb23427,metalness:.5,roughness:.45}),
+ suit:new THREE.MeshStandardMaterial({map:suitTex,color:0xf2c063,metalness:.02,roughness:.78}),
+ suitDark:new THREE.MeshStandardMaterial({map:suitTex,color:0xc98f3a,metalness:.02,roughness:.82}),
+ helmet:new THREE.MeshStandardMaterial({color:0xc3d0d6,metalness:.72,roughness:.26}),
+ rubber:new THREE.MeshStandardMaterial({color:0x2e2a26,roughness:.9}),
+ glove:new THREE.MeshStandardMaterial({color:0x7d5433,roughness:.82}),
+ boot:new THREE.MeshStandardMaterial({color:0x59391f,roughness:.78}),
+ teal:new THREE.MeshStandardMaterial({color:0x2a7d90,metalness:.55,roughness:.42}),
+ olive:new THREE.MeshStandardMaterial({color:0x6b7048,metalness:.3,roughness:.7}),
+};
+function mesh(geo,mat,x=0,y=0,z=0,parent=scene){const m=new THREE.Mesh(geo,mat);
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+function box(w,h,d,mat,x,y,z,parent){return mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z,parent);}
+function cyl(rt,rb,h,mat,x,y,z,parent,seg=24){return mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat,x,y,z,parent);}
+function sph(r,mat,x,y,z,parent){return mesh(new THREE.SphereGeometry(r,28,20),mat,x,y,z,parent);}
+function glow(color,scale,x,y,z,parent=scene,op=.85){const s=new THREE.Sprite(new THREE.SpriteMaterial(
+ {map:glowTex,color,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending}));
+ s.scale.set(scale,scale,1);s.position.set(x,y,z);parent.add(s);return s;}
+function badge(n,x,y,z,parent=scene){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:badgeTex(n),transparent:true,depthWrite:false}));
+ s.scale.set(.52,.52,1);s.position.set(x,y,z);parent.add(s);return s;}
+
+/* ---------- lights ---------- */
+scene.add(new THREE.HemisphereLight(0xbfe6f5,0x2a3c33,1.25));
+const seaLight=new THREE.DirectionalLight(0x8fd0ee,1.15);
+seaLight.position.set(-9,8,7);seaLight.castShadow=true;
+seaLight.shadow.mapSize.set(2048,2048);
+seaLight.shadow.camera.left=-10;seaLight.shadow.camera.right=10;
+seaLight.shadow.camera.top=10;seaLight.shadow.camera.bottom=-6;
+scene.add(seaLight);
+const warm=new THREE.PointLight(0xffc37a,2.3,18,1.5);warm.position.set(-1.5,5.4,2.6);scene.add(warm);
+const warm2=new THREE.PointLight(0xffb45e,1.7,15,1.6);warm2.position.set(4.6,4.6,1.8);scene.add(warm2);
+const alarmLight=new THREE.PointLight(0xff3524,0,15,1.5);alarmLight.position.set(0,5.6,2.2);scene.add(alarmLight);
+const hatchLight=new THREE.PointLight(0xfff2cf,0,14,1.4);hatchLight.position.set(4.3,3.3,-1.2);scene.add(hatchLight);
+
+/* ---------- sea backdrop ---------- */
+const sea=mesh(new THREE.PlaneGeometry(64,30),new THREE.MeshBasicMaterial({map:seaTex}),0,5,-13);
+sea.castShadow=sea.receiveShadow=false;
+const seabed=mesh(new THREE.PlaneGeometry(64,26),new THREE.MeshStandardMaterial({color:0x0a2e42,roughness:1}),0,-2.6,-4);
+seabed.rotation.x=-Math.PI/2;seabed.castShadow=false;
+[[-9.5,-1.4,-5,3.2],[9.8,-1.7,-4.5,3.8],[-8.2,-2,-2.5,2],[8.6,-2.1,-1.8,2.3]].forEach(([x,y,z,s])=>{
+ const r=mesh(new THREE.DodecahedronGeometry(s,0),new THREE.MeshStandardMaterial({color:0x12394e,roughness:1,flatShading:true}),x,y,z);
+ r.scale.y=.62;r.rotation.set(x,y,z);});
+const fishes=[];
+for(let i=0;i<9;i++){const f=new THREE.Sprite(new THREE.SpriteMaterial({map:fishTex,transparent:true,opacity:.85,depthWrite:false}));
+ const sc=.45+Math.random()*.85;f.scale.set(sc*2,sc,1);
+ f.position.set(-13+Math.random()*26,1+Math.random()*6.5,-6.5-Math.random()*3.5);
+ f.userData={sp:(.25+Math.random()*.5)*(i%2?1:-1),ph:Math.random()*7};
+ if(f.userData.sp<0)f.material.rotation=Math.PI;
+ scene.add(f);fishes.push(f);}
+function points(n,size,color,op,spread){const pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*spread[0];pos[i*3+1]=Math.random()*spread[1]-1;pos[i*3+2]=spread[2]+(Math.random()-.5)*3;}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const p=new THREE.Points(geo,new THREE.PointsMaterial({size,color,transparent:true,opacity:op,map:glowTex,depthWrite:false}));
+ scene.add(p);return p;}
+const snow=points(420,.055,0xcfeef8,.55,[26,11,-5]);
+const bubbles=points(90,.09,0xbfeaff,.8,[18,9,-4]);
+
+/* ---------- cabin diorama ---------- */
+const cabin=new THREE.Group();scene.add(cabin);
+const plinth=box(13.6,.7,7.6,M.darkSteel,0,-.36,-.4,cabin);
+box(13.9,.22,7.9,M.brass,0,-.78,-.4,cabin);
+const floor=box(13.2,.14,7.2,M.floor,0,.02,-.4,cabin);
+const backWall=box(13.2,6.9,.35,M.wall,0,3.45,-3.75,cabin);
+const rightWall=box(.35,6.9,7.2,M.wall,6.6,3.45,-.4,cabin);
+box(13.2,.5,.55,M.darkSteel,0,6.95,-3.7,cabin);
+box(.55,.5,7.2,M.darkSteel,6.6,6.95,-.4,cabin);
+/* rivet rows + corner posts */
+[-6.55,6.55].forEach(x=>cyl(.17,.17,6.9,M.brass,x,3.45,-3.55,cabin));
+/* pipes along top + down right */
+function pipe(x1,y1,z1,x2,y2,z2,r,mat=M.copper,parent=cabin){
+ const a=new THREE.Vector3(x1,y1,z1),b=new THREE.Vector3(x2,y2,z2);
+ const len=a.distanceTo(b),p=cyl(r,r,len,mat,0,0,0,parent,18);
+ p.position.copy(a).lerp(b,.5);
+ p.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());return p;}
+pipe(-6.4,6.35,-3.35,6.4,6.35,-3.35,.15);
+pipe(-6.4,6.02,-3.42,6.4,6.02,-3.42,.1,M.steel);
+pipe(5.9,6.35,-3.35,5.9,1.1,-3.35,.14);
+pipe(-6.2,6.35,-3.35,-6.2,2.2,-3.35,.13);
+pipe(-5.4,5.6,-3.4,-5.4,1.4,-3.4,.09,M.steel);
+for(let x=-5.5;x<=5.6;x+=1.85){const j=cyl(.2,.2,.3,M.brass,x,6.35,-3.35,cabin);j.rotation.z=Math.PI/2;}
+/* valve wheel */
+const valve=new THREE.Group();valve.position.set(1.55,4.75,-3.42);cabin.add(valve);
+mesh(new THREE.TorusGeometry(.42,.07,12,32),M.red,0,0,0,valve);
+for(let i=0;i<3;i++){const s=cyl(.045,.045,.8,M.red,0,0,0,valve);s.rotation.z=i*Math.PI/3;}
+sph(.13,M.brass,0,0,.05,valve);
+/* lamps */
+const lampGlows=[];
+function lamp(x,y,z){const g=new THREE.Group();g.position.set(x,y,z);cabin.add(g);
+ pipe(x,y+.85,z-.12,x,y+.18,z,0.045,M.darkSteel);
+ const shade=mesh(new THREE.ConeGeometry(.42,.42,24,1,true),M.brass,0,.12,0,g);shade.material=M.brass;
+ const bulb=sph(.17,new THREE.MeshBasicMaterial({color:0xffd9a0}),0,-.06,0,g);bulb.castShadow=false;
+ lampGlows.push(glow(0xffbe6e,2.1,0,-.06,.15,g,.8));
+ /* cage bars */
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;pipe(Math.cos(a)*.34,.3,Math.sin(a)*.34,Math.cos(a)*.2,-.34,Math.sin(a)*.2,.022,M.darkSteel,g);}
+ return g;}
+lamp(-5.55,4.95,-3.15);lamp(2.75,5.25,-3.2);
+/* floor grate + puddle + rails */
+const grateTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#22313a';g.fillRect(0,0,w,h);
+ g.fillStyle='#0d181f';for(let y=14;y<h;y+=34)g.fillRect(12,y,w-24,17);
+ g.strokeStyle='#4d6672';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10);});
+const grate=box(3.4,.07,2.1,new THREE.MeshStandardMaterial({map:grateTex,metalness:.6,roughness:.5}),.3,.12,.75,cabin);
+const puddle=mesh(new THREE.CircleGeometry(1,36),
+ new THREE.MeshStandardMaterial({color:0x2d7ea6,metalness:.85,roughness:.12,transparent:true,opacity:.82}),
+ -2.2,.105,.9,cabin);
+puddle.rotation.x=-Math.PI/2;puddle.scale.set(.001,.001,1);puddle.castShadow=false;
+[[-5.9,2.9],[5.9,2.9]].forEach(([x,z])=>{pipe(x,0,z,x,1.05,z,.06,M.brass);
+ pipe(x-.75,1.05,z,x+.75,1.05,z,.055,M.brass);pipe(x-.75,0,z,x-.75,1.05,z,.05,M.brass);pipe(x+.75,0,z,x+.75,1.05,z,.05,M.brass);});
+pipe(6.38,6.2,-2.6,6.38,1.2,-2.6,.11,M.copper);
+pipe(6.38,5.4,.6,6.38,2.0,.6,.08,M.steel);
+const sideGauge=cyl(.42,.42,.16,M.brass,6.4,4.5,-.9,cabin);sideGauge.rotation.z=Math.PI/2;
+const sideFace=mesh(new THREE.CircleGeometry(.36,32),new THREE.MeshStandardMaterial({map:dialTex,roughness:.6}),6.3,4.5,-.9,cabin);
+sideFace.rotation.y=-Math.PI/2;
+for(let i=0;i<9;i++){const l=mesh(new THREE.TorusGeometry(.11,.035,8,16),M.steel,6.35,6.1-i*.24,1.7,cabin);l.rotation.y=i%2?Math.PI/2:0;}
+/* barrel + small props */
+const barrel=cyl(.52,.52,1.25,M.rust,5.55,.63,.95,cabin);
+[.25,.63,1.02].forEach(y=>{const t=mesh(new THREE.TorusGeometry(.53,.045,10,32),M.darkSteel,5.55,y,.95,cabin);t.rotation.x=Math.PI/2;});
+cyl(.4,.4,.95,M.teal,-5.85,.48,1.15,cabin);
+[.28,.68].forEach(y=>{const t=mesh(new THREE.TorusGeometry(.41,.04,10,28),M.brass,-5.85,y,1.15,cabin);t.rotation.x=Math.PI/2;});
+box(.85,.6,.7,M.olive,2.15,.3,-2.75,cabin).rotation.y=.3;
+/* ---------- porthole + creature eye ---------- */
+const clickables=[];
+function clickable(obj,action){obj.traverse(o=>{if(!o.isSprite)o.userData.action=action;});clickables.push(obj);}
+const porthole=new THREE.Group();porthole.position.set(-3.75,3.75,-3.52);cabin.add(porthole);
+mesh(new THREE.TorusGeometry(1.42,.21,16,48),M.brass,0,0,.06,porthole);
+mesh(new THREE.TorusGeometry(1.24,.09,12,48),M.darkSteel,0,0,.1,porthole);
+for(let i=0;i<10;i++){const a=i/10*Math.PI*2;sph(.085,M.darkSteel,Math.cos(a)*1.42,Math.sin(a)*1.42,.24,porthole);}
+const glass=mesh(new THREE.CircleGeometry(1.26,48),
+ new THREE.MeshBasicMaterial({map:seaTex}),0,0,-.05,porthole);glass.castShadow=false;
+const eyeGroup=new THREE.Group();eyeGroup.position.set(0,0,.02);porthole.add(eyeGroup);
+const eyeBall=mesh(new THREE.SphereGeometry(.78,36,24),
+ new THREE.MeshStandardMaterial({map:eyeTex,roughness:.25,metalness:.1}),0,0,-.28,eyeGroup);
+eyeBall.scale.z=.55;
+const iris=mesh(new THREE.CircleGeometry(.4,36),
+ new THREE.MeshBasicMaterial({color:0x1fa8c4}),0,0,.17,eyeGroup);iris.castShadow=false;
+const pupil=mesh(new THREE.CircleGeometry(.17,32),
+ new THREE.MeshBasicMaterial({color:0x03121c}),0,0,.185,eyeGroup);pupil.castShadow=false;
+glow(0xbdf3ff,.34,-.12,.14,.24,eyeGroup,.9);
+/* eyelid arcs + tentacle silhouettes inside glass */
+const lid=mesh(new THREE.TorusGeometry(.8,.07,10,32,Math.PI),new THREE.MeshStandardMaterial({color:0x0d3d52,roughness:.6}),0,.1,.12,eyeGroup);
+[[-.95,-.75,.5],[.98,-.8,-.45]].forEach(([x,y,r])=>{
+ const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,y-.5,0),new THREE.Vector3(x*.8,y,0),
+  new THREE.Vector3(x*.55,y+.34,0),new THREE.Vector3(x*.72,y+.62,0)]);
+ mesh(new THREE.TubeGeometry(curve,20,.09,8),new THREE.MeshStandardMaterial({color:0x0a3448,roughness:.55}),0,0,.03,porthole);});
+clickable(porthole,'porthole');
+
+/* ---------- DEPTHS chart ---------- */
+const chart=new THREE.Group();chart.position.set(-.85,4.25,-3.5);chart.rotation.z=.025;cabin.add(chart);
+box(1.24,1.62,.05,new THREE.MeshStandardMaterial({color:0xd9cba6,roughness:.9}),0,0,-.02,chart);
+const chartFace=mesh(new THREE.PlaneGeometry(1.18,1.56),
+ new THREE.MeshStandardMaterial({map:chartTex,roughness:.85}),0,0,.015,chart);chartFace.castShadow=false;
+cyl(.035,.035,.3,M.darkSteel,0,.9,0,chart).rotation.z=Math.PI/2;
+clickable(chart,'chart');
+
+/* ---------- pressure dial (lock 1) ---------- */
+const dialGroup=new THREE.Group();dialGroup.position.set(-2.85,0,-1.15);cabin.add(dialGroup);
+cyl(.16,.24,1.0,M.darkSteel,0,.5,-.18,dialGroup);
+box(.95,.14,.7,M.darkSteel,0,.07,-.1,dialGroup);
+const dialHead=new THREE.Group();dialHead.position.set(0,1.78,0);dialHead.rotation.x=-.1;dialGroup.add(dialHead);
+const dialBody=cyl(1.14,1.14,.34,M.brass,0,0,0,dialHead,48);dialBody.rotation.x=Math.PI/2;
+const dialRim=mesh(new THREE.TorusGeometry(1.1,.1,14,56),M.copper,0,0,.18,dialHead);
+const dialFace=mesh(new THREE.CircleGeometry(1.04,56),
+ new THREE.MeshStandardMaterial({map:dialTex,roughness:.55}),0,0,.185,dialHead);dialFace.castShadow=false;
+const needle=new THREE.Group();needle.position.set(0,0,.24);dialHead.add(needle);
+const needleMesh=box(.07,.86,.035,M.red,0,.32,0,needle);
+box(.07,.3,.035,M.darkSteel,0,-.2,0,needle);
+const hub=cyl(.15,.15,.12,M.brass,0,0,.26,dialHead);hub.rotation.x=Math.PI/2;
+badge(1,-1.18,.95,.45,dialGroup).position.y=2.72;
+clickable(dialGroup,'dial');
+/* amber halo shown while the diver works the dial after lock 1 opens */
+const dialHalo=mesh(new THREE.TorusGeometry(1.3,.04,10,64),
+ new THREE.MeshBasicMaterial({color:0xffb340,transparent:true,opacity:0,toneMapped:false}),0,0,.3,dialHead);
+dialHalo.castShadow=false;dialHalo.visible=false;
+function dialAngle(v){return -(Math.PI*0.75+(v/60)*Math.PI*1.5)-Math.PI/2;}
+
+/* ---------- crate ---------- */
+const crate=new THREE.Group();crate.position.set(-4.95,0,.15);crate.rotation.y=.22;cabin.add(crate);
+const crateBody=box(1.55,.92,1.05,new THREE.MeshStandardMaterial({map:crateTex,metalness:.25,roughness:.75}),0,.46,0,crate);
+const lidG=new THREE.Group();lidG.position.set(0,.92,-.52);crate.add(lidG);
+box(1.55,.12,1.05,M.olive,0,.06,.52,lidG);lidG.rotation.x=-1.12;
+box(1.1,.16,.7,new THREE.MeshStandardMaterial({color:0xe9dfc6,roughness:.95}),-.08,.96,.02,crate).rotation.y=.18;
+box(.7,.1,.5,new THREE.MeshStandardMaterial({color:0xf5ecd4,roughness:.95}),.18,1.05,-.05,crate).rotation.y=-.3;
+clickable(crate,'crate');
+
+/* ---------- sonar (lock 2) ---------- */
+const sonarCanvas=document.createElement('canvas');sonarCanvas.width=384;sonarCanvas.height=320;
+const sonarTex=new THREE.CanvasTexture(sonarCanvas);sonarTex.encoding=THREE.sRGBEncoding;
+const sonar=new THREE.Group();sonar.position.set(3.15,0,-1.05);sonar.rotation.y=-.16;cabin.add(sonar);
+box(1.78,2.55,1.25,M.teal,0,1.28,0,sonar);
+box(1.9,.16,1.36,M.darkSteel,0,2.63,0,sonar);
+box(1.9,.18,1.36,M.darkSteel,0,.09,0,sonar);
+const sonarLabel=mesh(new THREE.PlaneGeometry(1.5,.26),new THREE.MeshBasicMaterial({transparent:true,
+ map:ctex(384,88,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#dff6ff';g.font='bold 58px Georgia';
+  g.textAlign='center';g.fillText('S O N A R',w/2,62);})}),0,2.46,.635,sonar);sonarLabel.castShadow=false;
+const sonarScreen=mesh(new THREE.PlaneGeometry(1.34,.95),
+ new THREE.MeshBasicMaterial({map:sonarTex}),0,1.94,.635,sonar);sonarScreen.castShadow=false;
+box(1.46,1.07,.06,M.darkSteel,0,1.94,.6,sonar);
+const keypadTex=ctex(384,384,(g,w,h)=>{g.fillStyle='#12333f';g.fillRect(0,0,w,h);
+ g.textAlign='center';g.textBaseline='middle';
+ for(let r=0;r<3;r++)for(let c=0;c<3;c++){const n=r*3+c+1,x=18+c*122,y=18+r*122;
+  const gr=g.createLinearGradient(x,y,x,y+104);gr.addColorStop(0,'#2b6a7d');gr.addColorStop(1,'#17465a');
+  g.fillStyle=gr;g.beginPath();g.roundRect(x,y,104,104,16);g.fill();
+  g.strokeStyle='#7fd4e8';g.lineWidth=3;g.stroke();
+  g.fillStyle='#eaf8ff';g.font='bold 56px Arial';g.fillText(n,x+52,y+56);}});
+const keypad=mesh(new THREE.PlaneGeometry(1.24,1.24),
+ new THREE.MeshStandardMaterial({map:keypadTex,roughness:.4,metalness:.3}),0,.7,.635,sonar);
+badge(2,-1.05,2.62,.5,sonar);
+const sonarGlow=glow(0x37d8ee,1.7,0,1.94,.85,sonar,.32);
+clickable(sonar,'sonar');keypad.userData.action='keypad';
+/* cyan frame shown while the diver is keying the sonar */
+const sonarFrame=new THREE.Group();sonarFrame.visible=false;sonar.add(sonarFrame);
+(function(){const fm=new THREE.MeshBasicMaterial({color:0x3fe8ff,transparent:true,opacity:.95,toneMapped:false});
+ const mk=(w,h,x,y)=>{const b=box(w,h,.04,fm,x,y,.7,sonarFrame);b.castShadow=false;};
+ mk(1.72,.07,0,2.56);mk(1.72,.07,0,.04);mk(.07,2.59,-.86,1.3);mk(.07,2.59,.86,1.3);})();
+function drawSonar(t,entered,unlocked,dead){
+ const g=sonarCanvas.getContext('2d'),w=384,h=320;
+ g.fillStyle=dead?'#0a1c24':'#04222e';g.fillRect(0,0,w,h);
+ g.strokeStyle='rgba(80,220,245,.22)';g.lineWidth=1;
+ for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}
+ for(let y=0;y<h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+ if(true){
+  g.globalAlpha=dead?.45:1;
+  g.strokeStyle='#3fe8ff';g.lineWidth=5;g.shadowColor='#3fe8ff';g.shadowBlur=13;g.beginPath();
+  const peaks=[[70,5],[192,2],[314,9]];
+  for(let x=8;x<w-8;x+=4){let y=196;
+   peaks.forEach(([px,ph])=>{y-=ph*15*Math.exp(-((x-px)**2)/(2*17*17));});
+   y+=Math.sin(x*.11+t*7)*3;
+   x===8?g.moveTo(x,y):g.lineTo(x,y);}
+  g.stroke();g.shadowBlur=0;
+  g.fillStyle='#bdf3ff';g.font='bold 44px Arial';g.textAlign='center';
+  g.fillText('5',70,262);g.fillText('2',192,262);g.fillText('9',314,262);
+  g.font='bold 40px Arial';g.fillStyle=unlocked?'#6fd598':'#ffd98a';
+  g.globalAlpha=1;
+  g.fillStyle=dead?'#e06a55':(unlocked?'#6fd598':'#ffd98a');
+  g.fillText(dead?'NO SIGNAL':(unlocked?'✓ OPEN':(entered.length?entered.join(' · '):'_ _ _')),192,52);
+ }
+ sonarTex.needsUpdate=true;}
+
+/* ---------- chained hatch (lock 3) ---------- */
+const hatch=new THREE.Group();hatch.position.set(4.35,3.35,-3.5);cabin.add(hatch);
+mesh(new THREE.TorusGeometry(1.56,.2,16,56),M.brass,0,0,.1,hatch);
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;sph(.09,M.darkSteel,Math.cos(a)*1.56,Math.sin(a)*1.56,.26,hatch);}
+const hatchGlowDisc=mesh(new THREE.CircleGeometry(1.42,48),
+ new THREE.MeshBasicMaterial({color:0xffe9bb}),0,0,-.06,hatch);hatchGlowDisc.castShadow=false;
+const hatchDoor=new THREE.Group();hatchDoor.position.set(-1.42,0,.12);hatch.add(hatchDoor);
+const doorDisc=cyl(1.42,1.42,.22,new THREE.MeshStandardMaterial({color:0x5d737e,metalness:.8,roughness:.4}),1.42,0,0,hatchDoor,56);
+doorDisc.rotation.x=Math.PI/2;
+mesh(new THREE.TorusGeometry(1.18,.07,12,48),M.darkSteel,1.42,0,.13,hatchDoor);
+const wheel=new THREE.Group();wheel.position.set(1.42,0,.3);hatchDoor.add(wheel);
+mesh(new THREE.TorusGeometry(.58,.085,12,40),M.red,0,0,0,wheel);
+for(let i=0;i<3;i++){const s=cyl(.055,.055,1.12,M.red,0,0,0,wheel);s.rotation.z=i*Math.PI/3;}
+sph(.17,M.brass,0,0,.04,wheel);
+const crankSocket=cyl(.13,.13,.3,M.darkSteel,1.42,-.95,.22,hatchDoor);crankSocket.rotation.x=Math.PI/2;
+const fittedCrank=new THREE.Group();fittedCrank.position.set(1.42,-.95,.42);fittedCrank.visible=false;hatchDoor.add(fittedCrank);
+cyl(.06,.06,.5,M.steel,0,0,.12,fittedCrank).rotation.x=Math.PI/2;
+cyl(.06,.06,.62,M.steel,.3,0,.36,fittedCrank).rotation.z=Math.PI/2;
+cyl(.075,.075,.42,M.glove,.6,0,.36,fittedCrank).rotation.x=Math.PI/2;
+const chains=new THREE.Group();hatch.add(chains);
+function chain(x1,y1,x2,y2){const n=17;
+ for(let i=0;i<n;i++){const t=i/(n-1);
+  const link=mesh(new THREE.TorusGeometry(.13,.04,8,16),M.steel,
+   x1+(x2-x1)*t,y1+(y2-y1)*t,.42,chains);
+  link.rotation.set(i%2?Math.PI/2:0,0,Math.atan2(y2-y1,x2-x1));}}
+chain(-1.25,1.05,1.25,-1.05);chain(-1.25,-1.05,1.25,1.05);
+const padlock=new THREE.Group();padlock.position.set(0,-.62,.52);chains.add(padlock);
+box(.52,.6,.2,new THREE.MeshStandardMaterial({color:0xc33a2e,emissive:0x7d1408,emissiveIntensity:.85,metalness:.5,roughness:.4}),0,0,0,padlock);
+mesh(new THREE.TorusGeometry(.2,.055,10,24,Math.PI),M.steel,0,.3,0,padlock);
+sph(.075,new THREE.MeshBasicMaterial({color:0x2a0d08}),0,.08,.12,padlock);
+box(.07,.16,.03,new THREE.MeshBasicMaterial({color:0x2a0d08}),0,-.06,.11,padlock);
+const padGlow=glow(0xff5030,1.55,0,-.62,.75,hatch,.75);
+badge(3,1.72,1.28,.5,hatch);
+clickable(hatch,'hatch');
+
+/* ---------- diver (rebuilt 22 Dec: bulky suit, silver helmet, jointed arms) ---------- */
+const diver=new THREE.Group();diver.position.set(.25,0,-.45);cabin.add(diver);
+const diverBody=new THREE.Group();diver.add(diverBody);
+/* soft warm fill so the character reads first, like the reference */
+const diverLight=new THREE.PointLight(0xffd9a3,.6,9,1.7);
+diverLight.position.set(.2,3.4,3.6);scene.add(diverLight);
+function ball(r,mat,x,y,z,parent,sx=1,sy=1,sz=1){const m=sph(r,mat,x,y,z,parent);
+ m.scale.set(sx,sy,sz);return m;}
+function limb(a,b,r,mat,parent){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b);
+ const len=A.distanceTo(B);
+ const m=mesh(new THREE.CapsuleGeometry(r,len,6,18),mat,0,0,0,parent);
+ m.position.copy(A).lerp(B,.5);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());
+ return m;}
+function ringAt(pos,dir,r,tube,mat,parent){const m=mesh(new THREE.TorusGeometry(r,tube,10,28),mat,...pos,parent);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),
+  new THREE.Vector3(...dir).normalize());return m;}
+/* legs: short, thick, padded — hip -> knee -> ankle, chunky brown boots */
+[-1,1].forEach(sd=>{
+ const hip=[sd*.33,1.28,0],knee=[sd*.4,.74,.05],ankle=[sd*.42,.3,.03];
+ limb(hip,knee,.285,M.suit,diverBody);
+ ball(.27,M.suit,...knee,diverBody,1,.92,1);
+ limb(knee,ankle,.24,M.suit,diverBody);
+ ringAt([sd*.42,.36,.03],[0,1,0],.245,.05,M.suitDark,diverBody);
+ const bootG=new THREE.Group();bootG.position.set(sd*.42,0,.05);diverBody.add(bootG);
+ ball(.27,M.boot,0,.17,.02,bootG,1,.78,1.25);
+ ball(.24,M.boot,0,.13,.3,bootG,1.02,.66,1.05);
+ box(.5,.1,.78,M.rubber,0,.05,.13,bootG);
+ ringAt([0,.34,0],[0,1,0],.25,.055,M.glove,bootG);});
+/* torso: lathe pear profile, padded belly + chest */
+const torsoPts=[[0.02,1.08],[.52,1.1],[.7,1.24],[.79,1.5],[.8,1.78],[.74,2.05],[.63,2.3],[.46,2.46],[.3,2.54]]
+ .map(([x,y])=>new THREE.Vector2(x,y));
+const torso=mesh(new THREE.LatheGeometry(torsoPts,36),M.suit,0,0,0,diverBody);
+torso.scale.set(1,1,.84);
+ball(.62,M.suit,0,1.62,.14,diverBody,1.05,1,.78);
+/* belt + buckle + hip pockets */
+const belt=mesh(new THREE.TorusGeometry(.71,.1,12,36),M.glove,0,1.34,0,diverBody);
+belt.rotation.x=Math.PI/2;belt.scale.set(1,.86,1);
+box(.26,.2,.09,M.brass,0,1.34,.62,diverBody);
+box(.15,.11,.05,M.darkSteel,0,1.34,.67,diverBody);
+[-1,1].forEach(sd=>{const pk=box(.34,.3,.1,M.suitDark,sd*.5,1.12,.5,diverBody);
+ pk.rotation.set(-.15,sd*.35,sd*.06);
+ box(.36,.09,.11,M.glove,sd*.5,1.28,.52,diverBody).rotation.set(-.15,sd*.35,sd*.06);});
+/* chest plate No. 9 with brass frame + screws */
+box(.9,.6,.07,M.brass,0,2.02,.58,diverBody).rotation.x=-.1;
+const plate=box(.8,.52,.09,new THREE.MeshStandardMaterial({map:plateTex,roughness:.45,
+ emissive:0x57150d,emissiveIntensity:.35}),0,2.02,.63,diverBody);
+plate.rotation.x=-.1;
+[[-.38,2.26],[.38,2.26],[-.38,1.78],[.38,1.78]].forEach(([x,y])=>ball(.035,M.darkSteel,x,y,.69,diverBody));
+/* zipper seam below plate */
+limb([0,1.72,.66],[0,1.42,.64],.028,M.rubber,diverBody);
+/* air tanks on back */
+[-.24,.24].forEach(x=>{cyl(.21,.21,1.05,M.steel,x,1.98,-.6,diverBody);
+ ball(.21,M.steel,x,2.5,-.6,diverBody);ball(.21,M.steel,x,1.46,-.6,diverBody);});
+cyl(.07,.07,.22,M.brass,0,2.62,-.6,diverBody);
+/* arms: thick jointed capsules. Right arm bends out to grip the dial knob,
+   left arm hangs relaxed with a mitten hand at the thigh. */
+function buildArm(sd,elbow,hand){
+ const shoulder=new THREE.Group();shoulder.position.set(sd*.66,2.3,.04);diverBody.add(shoulder);
+ ball(.32,M.suit,0,0,0,shoulder,1,.95,1);
+ limb([0,0,0],elbow,.255,M.suit,shoulder);
+ ball(.235,M.suit,...elbow,shoulder);
+ ringAt(elbow,[elbow[0],elbow[1],elbow[2]],.24,.045,M.suitDark,shoulder);
+ limb(elbow,hand,.215,M.suit,shoulder);
+ const wristDir=[hand[0]-elbow[0],hand[1]-elbow[1],hand[2]-elbow[2]];
+ ringAt(hand,wristDir,.215,.055,M.suitDark,shoulder);
+ return shoulder;}
+const armR={shoulder:buildArm(-1,[-.58,-.44,.14],[-1.34,-.48,.3])};
+const armL={shoulder:buildArm(1,[.34,-.58,.12],[.44,-1.14,.28])};
+/* right glove gripping: mitten + thumb + curled fingers */
+(function(){const g=new THREE.Group();g.position.set(-1.42,-.52,.34);armR.shoulder.add(g);
+ ball(.23,M.glove,0,0,0,g,1.05,.92,1.05);
+ limb([.08,.1,.1],[.2,-.04,.2],.085,M.glove,g);
+ [-.1,0,.1].forEach((dy,i)=>{const f=mesh(new THREE.TorusGeometry(.13,.055,8,18,Math.PI*1.25),
+  M.glove,-.16,dy,.06,g);f.rotation.set(.4,1.25,i*.2);});})();
+/* left mitten with thumb + finger bumps */
+(function(){const g=new THREE.Group();g.position.set(.46,-1.28,.32);armL.shoulder.add(g);
+ ball(.235,M.glove,0,0,0,g,.95,1.12,1);
+ limb([-.14,.08,.08],[-.24,-.14,.16],.085,M.glove,g);
+ [-.13,-.045,.045,.13].forEach(dx=>ball(.085,M.glove,dx,-.24,.05,g,1,1.25,1));})();
+/* brass knob on the dial rim where the right hand grips */
+(function(){const stalk=cyl(.07,.09,.5,M.brass,.86,1.66,.32,dialGroup);
+ stalk.rotation.x=Math.PI/2;ball(.17,M.brass,.86,1.66,.6,dialGroup);
+ ringAt([.86,1.66,.48],[0,0,1],.15,.04,M.copper,dialGroup);})();
+/* helmet: bright silver dome, dark interior, simple living face, brass ring */
+const headG=new THREE.Group();headG.position.set(0,2.92,0);diverBody.add(headG);
+const collar=cyl(.54,.62,.34,M.brass,0,-.52,0,headG);
+const collarRing=mesh(new THREE.TorusGeometry(.56,.09,12,36),M.copper,0,-.38,0,headG);
+collarRing.rotation.x=Math.PI/2;collarRing.scale.set(1,.88,1);
+const helmet=ball(.75,M.helmet,0,.04,-.12,headG,1,1.03,1);
+ball(.22,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.22}),
+ -.4,.52,.4,headG,1,.5,.3).castShadow=false;
+mesh(new THREE.CircleGeometry(.52,44),new THREE.MeshBasicMaterial({color:0x241a12}),0,-.03,.665,headG)
+ .castShadow=false;
+const face=mesh(new THREE.CircleGeometry(.455,44),
+ new THREE.MeshBasicMaterial({map:faceTex,toneMapped:false}),0,-.03,.685,headG);face.castShadow=false;
+mesh(new THREE.TorusGeometry(.52,.1,14,48),M.brass,0,-.03,.68,headG);
+mesh(new THREE.TorusGeometry(.6,.045,10,48),M.copper,0,-.03,.6,headG);
+for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+ ball(.045,M.darkSteel,Math.cos(a)*.52,Math.sin(a)*.52-.03,.77,headG);}
+/* glass sheen arc */
+const sheen=mesh(new THREE.TorusGeometry(.4,.035,8,32,Math.PI*.7),
+ new THREE.MeshBasicMaterial({color:0xd8f4ff,transparent:true,opacity:.45}),-.08,.1,.75,headG);
+sheen.rotation.z=Math.PI*.72;sheen.castShadow=false;
+/* side ear cups: flattened brass discs, not antennae */
+[-1,1].forEach(sd=>{ball(.27,M.brass,sd*.68,-.02,0,headG,.55,1,1);
+ ball(.17,M.darkSteel,sd*.8,-.02,0,headG,.5,1,1);
+ ball(.08,M.brass,sd*.88,-.02,0,headG,.6,1,1);});
+/* top knob + handle, small like the reference */
+cyl(.1,.14,.14,M.brass,0,.74,-.04,headG);
+ball(.11,M.darkSteel,0,.85,-.04,headG,1,.8,1);
+/* air hose from helmet side down to the chest */
+(function(){const curve=new THREE.CatmullRomCurve3([
+  new THREE.Vector3(.72,2.86,.05),new THREE.Vector3(.95,2.5,.22),
+  new THREE.Vector3(.88,2.05,.42),new THREE.Vector3(.58,1.82,.55)]);
+ mesh(new THREE.TubeGeometry(curve,24,.052,10),M.rubber,0,0,0,diverBody);
+ ball(.1,M.brass,.58,1.82,.55,diverBody);})();
+clickable(diver,'diver');
+/* ---------- leak jet ---------- */
+const LEAK_N=260,leakPos=new Float32Array(LEAK_N*3),leakVel=[];
+for(let i=0;i<LEAK_N;i++)leakVel.push(new THREE.Vector3());
+const leakGeo=new THREE.BufferGeometry();
+leakGeo.setAttribute('position',new THREE.BufferAttribute(leakPos,3));
+const leak=new THREE.Points(leakGeo,new THREE.PointsMaterial({size:.11,color:0x9fe4ff,transparent:true,opacity:.9,map:glowTex,depthWrite:false}));
+leak.visible=false;scene.add(leak);
+const leakOrigin=new THREE.Vector3(-6.15,3.6,-3.1);
+function resetDrop(i){leakPos[i*3]=leakOrigin.x;leakPos[i*3+1]=leakOrigin.y;leakPos[i*3+2]=leakOrigin.z;
+ leakVel[i].set(1.1+Math.random()*1.6,.2+Math.random()*1.0,2.2+Math.random()*2.0);}
+
+/* ---------- game state ---------- */
+const S={locks:[false,false,false],pressure:32,dial:15,dialShown:15,entered:[],
+ selected:null,crankFixed:false,crankFitted:false,escaped:false,inspect:'dial',
+ started:Date.now(),shake:0,flash:0,doorOpen:0,realClicks:0};
+const $=id=>document.getElementById(id);
+const HINTS=[
+ 'Three locks between you and the surface. One depth on the chart is circled in red — click the dial.',
+ 'Pressure rising — the hull is leaking and the sonar is awake. Read its peaks and tap them on the keypad in order.',
+ 'The hatch chain is off, but the crank arm is bent. Combine <b>WRENCH + BENT CRANK ARM</b>, fit it, then turn.',
+ 'You are out. <b>ESCAPED</b> — BATHYSPHERE No. 9 surfaces into the light.'];
+const LOCKNAMES=['LOCK 1 · THE PRESSURE DIAL','LOCK 2 · THE SONAR KEYPAD','LOCK 3 · THE CHAINED HATCH','ESCAPED · TO THE SURFACE'];
+function stage(){return S.escaped?3:S.locks.filter(Boolean).length;}
+function setHint(html){$('hint').innerHTML=html;}
+function refreshHUD(){
+ const st=stage();
+ $('lockName').textContent=LOCKNAMES[st];setHint(HINTS[st]);
+ $('pressureNum').textContent=S.pressure;
+ const fill=$('pressureFill');fill.style.width=S.pressure+'%';
+ fill.className=S.pressure>=58?'hot':'';fill.id='pressureFill';
+ for(let i=0;i<3;i++){$('dot'+(i+1)).className='dot'+(S.locks[i]?' open':'');
+  const lc=$('lc'+(i+1));lc.className='card lockcard'+(S.locks[i]?' open':'');
+  lc.querySelector('.s').textContent=S.locks[i]?'OPEN':'LOCKED';}
+ $('invCrank').querySelector('.t').innerHTML=S.crankFixed?'REPAIRED<br>CRANK':'BENT CRANK<br>ARM';
+ $('invWrench').className='card inv'+(S.selected==='wrench'?' sel':'')+(S.crankFixed?' done':'');
+ $('invCrank').className='card inv'+(S.selected==='crank'?' sel':'');
+}
+function flash(){S.flash=1;}
+function openLock(i){
+ S.locks[i]=true;S.pressure=[58,84,100][i];flash();S.shake=.5;
+ if(i===0){leak.visible=true;for(let k=0;k<LEAK_N;k++){resetDrop(k);
+   leakPos[k*3+1]-=Math.random()*2.2;leakPos[k*3+2]+=Math.random()*1.4;}}
+ if(i===1){chains.visible=false;padGlow.visible=false;}
+ refreshHUD();
+}
+function trySetDial(){
+ if(S.locks[0])return;
+ if(S.dial===38){$('dialPanel').style.display='none';S.inspect='sonar';openLock(0);}
+ else{S.shake=.45;setHint(`The dial refuses <b>${S.dial}</b> — the chart circles one depth. Look again.`);}
+}
+function pressKey(n){
+ if(S.locks[1])return;
+ if(!S.locks[0]){S.inspect='sonar';setHint('The sonar is dead — <b>no signal</b> until pressure is restored. The dial first.');return;}
+ S.inspect='sonar';S.entered.push(n);(S.keyLog=S.keyLog||[]).push(n);
+ if(S.entered.length===3){
+  if(S.entered.join('')==='529'){S.entered=[];S.inspect='hatch';openLock(1);}
+  else{S.entered=[];S.shake=.4;setHint('Wrong code — the sonar buzzes and resets. Read the peaks again, in order.');}
+ }
+}
+function combine(){
+ if(S.crankFixed)return;
+ S.crankFixed=true;S.selected=null;flash();S.inspect='hatch';
+ refreshHUD();setHint('The wrench straightens the arm: <b>REPAIRED CRANK</b>. Click the hatch to fit it.');
+}
+function hatchClick(){
+ S.inspect='hatch';
+ if(!S.locks[1]){setHint('Chained shut, padlock glowing. Two locks still hold before this one.');S.shake=.25;return;}
+ if(!S.crankFixed){setHint('The chain is off, but the crank arm is bent. Combine <b>WRENCH + BENT CRANK ARM</b> below.');return;}
+ if(!S.crankFitted){S.crankFitted=true;fittedCrank.visible=true;flash();
+  setHint('Crank fitted. <b>Click the hatch again to turn it.</b>');return;}
+ if(!S.escaped){S.escaped=true;S.locks[2]=true;S.pressure=100;flash();S.shake=.6;refreshHUD();}
+}
+const INSPECT_POS={dial:new THREE.Vector3(-2.85,1.8,-1.1),sonar:new THREE.Vector3(3.15,1.7,-1),
+ hatch:new THREE.Vector3(4.35,3.35,-3.4),chart:new THREE.Vector3(-.85,4.25,-3.5),
+ crate:new THREE.Vector3(-4.95,.7,.15),porthole:new THREE.Vector3(-3.75,3.75,-3.5),
+ diver:new THREE.Vector3(.25,2.6,-.35)};
+function act(action,uv){
+ if(action==='dial'){S.inspect='dial';
+  if(!S.locks[0])$('dialPanel').style.display='block';
+  else setHint('The dial holds at the circled depth. Pressure is climbing — the sonar is awake.');}
+ else if(action==='keypad'&&uv){
+  const col=Math.min(2,Math.floor(uv.x*3)),row=Math.min(2,Math.floor((1-uv.y)*3));
+  pressKey(row*3+col+1);}
+ else if(action==='sonar'){S.inspect='sonar';
+  if(!S.locks[0])setHint('The sonar is dead — <b>no signal</b> until pressure is restored. The dial first.');
+  else if(!S.locks[1])setHint('The sonar is tracing its peaks. Tap them on the keypad in order.');
+  else setHint('Sonar satisfied. The hatch chain has fallen.');}
+ else if(action==='hatch')hatchClick();
+ else if(action==='chart'){S.inspect='chart';
+  setHint('DEPTHS: two depths crossed out, one <b>circled in red</b>. That is the dial setting.');}
+ else if(action==='crate'){S.inspect='crate';
+  setHint('Crate No. 9 — captain\'s papers, a wrench, and a bent crank arm. All already in your kit.');}
+ else if(action==='porthole'){S.inspect='porthole';
+  setHint('Something out there is watching. Its eye follows whatever you inspect.');}
+ else if(action==='diver'){S.inspect='diver';
+  setHint('Diver No. 9. Three locks between you and the surface.');}
+}
+/* pointer picking (real clicks, also used by autoplay) */
+const ray=new THREE.Raycaster();
+canvas.addEventListener('pointerdown',e=>{
+ const r=canvas.getBoundingClientRect();
+ const px=(e.clientX-r.left)/r.width*1600,py=(e.clientY-r.top)/r.height*900;
+ ray.setFromCamera(new THREE.Vector2(px/1600*2-1,-(py/900)*2+1),camera);
+ const hits=ray.intersectObjects(clickables,true).filter(h=>h.object.userData.action);
+ /* the diver steps in front of the dial/sonar in his work poses; object
+    clicks pass through him, he only answers clicks that hit nothing else */
+ const hit=hits.find(h=>h.object.userData.action!=='diver')||hits[0];
+ if(hit){S.realClicks++;act(hit.object.userData.action,hit.uv);}
+});
+document.querySelectorAll('#dialPanel button[data-d]').forEach(b=>{
+ b.addEventListener('click',()=>{S.dial=Math.max(0,Math.min(60,S.dial+ +b.dataset.d));
+  $('dialVal').textContent=S.dial;});});
+$('setBtn').addEventListener('click',trySetDial);
+function invClick(which){
+ if(which==='note'){setHint('Captain\'s note: “Chart depth, then sonar peaks, then the crank. Mind the eye.”');return;}
+ if(S.crankFixed&&which==='wrench'){setHint('The wrench has done its work.');return;}
+ if(S.selected&&S.selected!==which){combine();return;}
+ S.selected=S.selected===which?null:which;refreshHUD();
+ if(S.selected)setHint(which==='wrench'
+  ?'Wrench in hand. Now tap the <b>BENT CRANK ARM</b> to straighten it.'
+  :'Bent crank arm in hand. Now tap the <b>WRENCH</b> to straighten it.');
+}
+$('invWrench').addEventListener('click',()=>invClick('wrench'));
+$('invCrank').addEventListener('click',()=>invClick('crank'));
+$('invNote').addEventListener('click',()=>invClick('note'));
+addEventListener('keydown',e=>{
+ if(e.key>='1'&&e.key<='9')pressKey(+e.key);
+ if(e.key==='h'||e.key==='H')refreshHUD();
+ if(e.key==='Escape'){$('dialPanel').style.display='none';S.selected=null;refreshHUD();}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  S.dial=Math.max(0,Math.min(60,S.dial+(e.key==='ArrowRight'?1:-1)));$('dialVal').textContent=S.dial;}
+});
+
+/* ---------- shot states ---------- */
+/* Pose follows the inspected object in real play too (see animate):
+   dial-after-open = turned to the dial, hand on the knob, free arm braced
+   against the leak; sonar = stepped right, turned to the keypad, left
+   hand pressing it, dial hand lowered. Shot states only pre-place the
+   diver at the pose the game itself would animate to. */
+const SHOT_TIMERS={cover:'0:09',pressure:'0:31',sonar:'0:58',escape:'1:24'};
+if(SHOT==='pressure'){S.dial=38;S.dialShown=38;openLock(0);S.inspect='dial';
+ diver.position.set(-.15,0,-.35);diver.rotation.y=-.24;
+ armR.shoulder.rotation.z=.08;armL.shoulder.rotation.z=.95;}
+if(SHOT==='sonar'){S.dial=38;S.dialShown=38;openLock(0);S.entered=[5,2];S.inspect='sonar';
+ diver.position.set(.95,0,-.25);diver.rotation.y=.28;
+ armR.shoulder.rotation.z=1.05;armL.shoulder.rotation.z=.5;}
+if(SHOT==='escape'){S.dial=38;S.dialShown=38;openLock(0);openLock(1);
+ S.crankFixed=true;S.crankFitted=true;fittedCrank.visible=true;
+ S.escaped=true;S.locks[2]=true;S.pressure=100;S.doorOpen=1;S.inspect='hatch';refreshHUD();
+ diver.position.set(1.25,.16,.55);diver.rotation.y=.25;
+ armR.shoulder.rotation.z=-1.5;armL.shoulder.rotation.z=2.4;}
+refreshHUD();S.flash=0;S.shake=0;
+if(S.locks[0])puddle.scale.set(S.pressure>=84?2.5:1.55,(S.pressure>=84?2.5:1.55)*.62,1);
+if(SHOT==='pressure')setHint('Lock 1 is open — pressure climbing, hull leaking. The sonar just woke up.');
+if(SHOT==='sonar')setHint('The sonar is tracing its peaks — keying them in on the pad, in order.');
+/* ---------- animation ---------- */
+const clock=new THREE.Clock();
+let elapsed=SHOT?2.35:0,lastFace='';
+const eyeTarget=new THREE.Vector2(0,0);
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(!SHOT)elapsed+=dt; else elapsed+=dt*.12;
+ const t=elapsed;
+ /* diver pose follows the inspected object, so frames differ by state:
+    dial-after-open turns left, hand turning the knob, free arm braced;
+    sonar steps right and presses the keypad with the left hand while the
+    dial hand lowers; escape celebrates on the grate, left of and in
+    front of the sonar box — never inside it ("ini nembus ke alat sonar") */
+ const pose=S.escaped?{x:1.25,y:.16,z:.55,rotY:.25,head:0,armR:-1.5,armL:2.4,lean:0}
+  :(S.inspect==='sonar'&&S.locks[0]&&!S.locks[1])
+   ?{x:.95,y:0,z:-.25,rotY:.28,head:.5,armR:1.05,armL:.5,lean:.05}
+  :(S.inspect==='dial'&&S.locks[0])
+   ?{x:-.15,y:0,z:-.35,rotY:-.24,head:-.5,armR:.08,armL:.95,lean:-.06}
+  :{x:.25,y:0,z:-.45,rotY:0,head:0,armR:0,armL:0,lean:0};
+ const kp=Math.min(1,dt*2.6),ka=Math.min(1,dt*4);
+ diver.position.x+=(pose.x-diver.position.x)*kp;
+ diver.position.y+=(pose.y-diver.position.y)*kp;
+ diver.position.z+=(pose.z-diver.position.z)*kp;
+ diver.rotation.y+=(pose.rotY-diver.rotation.y)*kp;
+ armR.shoulder.rotation.z+=(pose.armR+Math.sin(t*1.7)*.04-armR.shoulder.rotation.z)*ka;
+ armL.shoulder.rotation.z+=(pose.armL+Math.sin(t*1.7+1)*.05-armL.shoulder.rotation.z)*ka;
+ armL.shoulder.rotation.x=Math.sin(t*1.15)*.05;
+ diverBody.position.y=Math.sin(t*1.7)*.045;
+ diverBody.rotation.z=pose.lean+Math.sin(t*1.15)*.012;
+ headG.rotation.y+=(pose.head+Math.sin(t*.55)*.08-headG.rotation.y)*ka;
+ /* focus halos: amber on the dial just opened, cyan frame on the sonar
+    being keyed — the worked lock reads first in each frame */
+ const dialFocus=S.inspect==='dial'&&S.locks[0]&&!S.escaped;
+ dialHalo.visible=dialFocus;
+ if(dialFocus)dialHalo.material.opacity=.78+Math.sin(t*5)*.18;
+ const sonarFocus=S.inspect==='sonar'&&S.locks[0]&&!S.locks[1];
+ sonarFrame.visible=sonarFocus;
+ sonarGlow.material.opacity=sonarFocus?.62:.32;
+ const sg=sonarFocus?2.5:1.7;sonarGlow.scale.set(sg,sg,1);
+ /* eye follows inspected object */
+ const ip=INSPECT_POS[S.inspect]||INSPECT_POS.dial;
+ eyeTarget.set(THREE.MathUtils.clamp((ip.x+3.75)/7,-1,1),
+               THREE.MathUtils.clamp((ip.y-3.4)/3.4,-1,1));
+ iris.position.x+=(eyeTarget.x*.34-iris.position.x)*.06;
+ iris.position.y+=(eyeTarget.y*.3-iris.position.y)*.06;
+ pupil.position.x=iris.position.x;pupil.position.y=iris.position.y;
+ eyeBall.position.x=iris.position.x*.35;eyeBall.position.y=iris.position.y*.3;
+ const faceKey=Math.round(eyeTarget.x*4)+','+Math.round(eyeTarget.y*4);
+ if(faceKey!==lastFace){lastFace=faceKey;drawFace(eyeTarget.x,eyeTarget.y);}
+ /* dial needle easing */
+ S.dialShown+=(S.dial-S.dialShown)*.14;
+ needle.rotation.z=dialAngle(S.dialShown);
+ /* sonar screen */
+ drawSonar(t,S.entered,S.locks[1],!S.locks[0]);
+ /* lamps flicker, alarm */
+ const flick=.92+Math.sin(t*23)*.03+Math.sin(t*7.3)*.05;
+ warm.intensity=2.3*flick;warm2.intensity=1.7*(2-flick)*.96;
+ lampGlows.forEach((g,i)=>g.material.opacity=.68+Math.sin(t*17+i*2)*.12);
+ const alarm=S.pressure>=84?1:S.pressure>=58?.55:0;
+ const pulse=alarm*(.5+.5*Math.sin(t*4.2));
+ alarmLight.intensity=pulse*1.5;
+ $('vignette').style.opacity=pulse*.85;
+ if(!chains.visible===false&&padGlow.visible)padGlow.material.opacity=.6+Math.sin(t*3.4)*.25;
+ /* leak + puddle */
+ if(leak.visible){const pos=leakGeo.attributes.position.array;
+  for(let i=0;i<LEAK_N;i++){leakVel[i].y-=5.5*dt;
+   pos[i*3]+=leakVel[i].x*dt;pos[i*3+1]+=leakVel[i].y*dt;pos[i*3+2]+=leakVel[i].z*dt;
+   if(pos[i*3+1]<.12)resetDrop(i);}
+  leakGeo.attributes.position.needsUpdate=true;
+  const target=S.pressure>=84?2.5:1.55;
+  const cur=puddle.scale.x+(target-puddle.scale.x)*dt*.7;
+  puddle.scale.set(cur,cur*.62,1);}
+ /* hatch door */
+ if(S.escaped&&S.doorOpen<1)S.doorOpen=Math.min(1,S.doorOpen+dt*.55);
+ hatchDoor.rotation.y=-S.doorOpen*1.92;
+ wheel.rotation.z=S.doorOpen*5.2;
+ hatchLight.intensity=S.doorOpen*2.4;
+ fittedCrank.rotation.z=S.doorOpen*5.2;
+ /* sea life */
+ fishes.forEach(f=>{f.position.x+=f.userData.sp*dt;
+  f.position.y+=Math.sin(t*1.3+f.userData.ph)*dt*.22;
+  if(f.position.x>15)f.position.x=-15;if(f.position.x<-15)f.position.x=15;});
+ snow.rotation.y=t*.006;bubbles.position.y=(t*.14)%1.6;
+ /* shake + flash + timer */
+ S.shake=Math.max(0,S.shake-dt*1.6);
+ camera.position.set(1.3+(Math.random()-.5)*S.shake*.22,
+  5.7+(Math.random()-.5)*S.shake*.18,15.4);
+ camera.lookAt(0,1.75,-.6);
+ S.flash=Math.max(0,S.flash-dt*2.6);
+ $('flash').style.opacity=S.flash*.55;
+ if(!SHOT){const s=Math.floor((Date.now()-S.started)/1000);
+  $('timer').textContent='◷ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+ else $('timer').textContent='◷ '+(SHOT_TIMERS[SHOT]||'0:09');
+ renderer.render(scene,camera);
+}
+animate();
+window.__state=S;
+
+/* ---------- headless autoplay: real pointer clicks ---------- */
+if(Q.get('autoplay')){
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ function clickWorld(v3){const v=v3.clone().project(camera);
+  const x=(v.x*.5+.5)*1600,y=(-v.y*.5+.5)*900;
+  canvas.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,bubbles:true}));}
+ const clickEl=id=>document.getElementById(id)
+  .dispatchEvent(new PointerEvent('click',{bubbles:true}));
+ (async()=>{
+  await wait(600);
+  clickWorld(new THREE.Vector3(-2.85,1.78,-1.0));await wait(250);      /* dial */
+  clickEl('setBtn');await wait(300);                                    /* SET 15 -> refused */
+  const wrongDialRefused=!S.locks[0];
+  document.querySelector('button[data-d="5"]').click();
+  document.querySelector('button[data-d="5"]').click();
+  document.querySelector('button[data-d="5"]').click();
+  document.querySelector('button[data-d="5"]').click();
+  document.querySelector('button[data-d="1"]').click();
+  document.querySelector('button[data-d="1"]').click();
+  document.querySelector('button[data-d="1"]').click();await wait(200);
+  clickEl('setBtn');await wait(400);                                    /* SET 38 -> lock 1 */
+  /* keypad cells: world pos on keypad plane (sonar at 3.15,0,-1.05 rotY -.16) */
+  function keyWorld(n){const col=(n-1)%3,row=Math.floor((n-1)/3);
+   const local=new THREE.Vector3(-.41+col*.41,1.11-row*.41,.66);
+   return sonar.localToWorld(local);}
+  clickWorld(keyWorld(1));await wait(180);
+  clickWorld(keyWorld(1));await wait(180);
+  clickWorld(keyWorld(1));await wait(300);                              /* 1-1-1 -> reset */
+  const wrongCodeReset=!S.locks[1]&&S.entered.length===0;
+  clickWorld(keyWorld(5));await wait(180);
+  clickWorld(keyWorld(2));await wait(180);
+  clickWorld(keyWorld(9));await wait(400);                              /* 5-2-9 -> lock 2 */
+  clickEl('invWrench');await wait(200);
+  clickEl('invCrank');await wait(300);                                  /* combine */
+  clickWorld(new THREE.Vector3(4.35,3.35,-3.1));await wait(350);        /* fit crank */
+  clickWorld(new THREE.Vector3(4.35,3.35,-3.1));await wait(900);        /* turn -> escape */
+  const pass=S.escaped&&S.locks.every(Boolean)&&S.pressure===100&&S.crankFixed
+   &&wrongDialRefused&&wrongCodeReset;
+  const msg=(pass?'PASS':'FAIL')+` escaped=${S.escaped} locks=${S.locks.join(',')}`+
+   ` pressure=${S.pressure} crankFixed=${S.crankFixed} wrongDialRefused=${wrongDialRefused}`+
+   ` wrongCodeReset=${wrongCodeReset} realClicks=${S.realClicks} keyLog=${(S.keyLog||[]).join('')}`;
+  document.getElementById('result').textContent=msg;
+  document.title=msg;console.log(msg);
+ })();
+}
+</script>
+</body></html>
